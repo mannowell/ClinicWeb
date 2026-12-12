@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VetAdmin - Entrar</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main style="min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem;">
+        <div class="glass-panel" style="width: 100%; max-width: 400px;">
+            <h1 style="margin-bottom: 0.5rem;">VetAdmin</h1>
+            <p id="login-subtitulo" style="color: var(--text-secondary); margin-bottom: 1.5rem;">Entre com a sua conta para continuar.</p>
+
+            <form id="login-form">
+                <div class="form-group" id="grupo-nome" style="display: none;">
+                    <label>Nome</label>
+                    <input type="text" id="login-nome" class="form-input" autocomplete="name">
+                </div>
+                <div class="form-group">
+                    <label>E-mail</label>
+                    <input type="email" id="login-email" class="form-input" autocomplete="email" required>
+                </div>
+                <div class="form-group">
+                    <label>Senha</label>
+                    <input type="password" id="login-senha" class="form-input" autocomplete="current-password" required>
+                </div>
+                <p id="login-erro" style="display: none; color: var(--status-cancelado); margin-bottom: 1rem;"></p>
+                <button type="submit" class="btn-primary" id="login-submit" style="width: 100%; justify-content: center;">Entrar</button>
+            </form>
+
+            <p style="margin-top: 1.25rem; text-align: center; color: var(--text-secondary);">
+                <span id="login-alternar-texto">Ainda não tem conta?</span>
+                <a href="#" id="login-alternar" style="color: inherit; font-weight: 600;">Criar a primeira conta</a>
+            </p>
+            <p style="margin-top: 0.75rem; text-align: center; color: var(--text-secondary); font-size: 0.85rem;">
+                O registo só está aberto para o primeiro utilizador (ou se o servidor o permitir).
+            </p>
+        </div>
+    </main>
+
+    <script src="auth.js"></script>
+    <script>
+        // Já com sessão? Vai direto ao dashboard.
+        if (window.sessao && window.sessao.token()) {
+            window.location.replace('index.html');
+        }
+
+        var modoRegisto = false;
+        var form = document.getElementById('login-form');
+        var erroEl = document.getElementById('login-erro');
+
+        document.getElementById('login-alternar').addEventListener('click', function (e) {
+            e.preventDefault();
+            modoRegisto = !modoRegisto;
+            document.getElementById('grupo-nome').style.display = modoRegisto ? 'block' : 'none';
+            document.getElementById('login-nome').required = modoRegisto;
+            document.getElementById('login-submit').textContent = modoRegisto ? 'Criar conta e entrar' : 'Entrar';
+            document.getElementById('login-subtitulo').textContent = modoRegisto
+                ? 'Crie a conta de acesso à clínica.'
+                : 'Entre com a sua conta para continuar.';
+            document.getElementById('login-alternar-texto').textContent = modoRegisto
+                ? 'Já tem conta?' : 'Ainda não tem conta?';
+            document.getElementById('login-alternar').textContent = modoRegisto
+                ? 'Entrar' : 'Criar a primeira conta';
+            document.getElementById('login-senha').autocomplete = modoRegisto ? 'new-password' : 'current-password';
+            erroEl.style.display = 'none';
+        });
+
+        form.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            erroEl.style.display = 'none';
+            var botao = document.getElementById('login-submit');
+            botao.disabled = true;
+            try {
+                var corpo = {
+                    email: document.getElementById('login-email').value,
+                    senha: document.getElementById('login-senha').value,
+                };
+                if (modoRegisto) corpo.nome = document.getElementById('login-nome').value;
+                var resposta = await fetch(window.API_BASE + (modoRegisto ? '/api/auth/register' : '/api/auth/login'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(corpo),
+                });
+                var dados = await resposta.json().catch(function () { return {}; });
+                if (!resposta.ok) {
+                    throw new Error(dados.error || 'Não foi possível entrar. A API está a correr?');
+                }
+                window.sessao.guardar(dados.token, dados.usuario);
+                window.location.replace('index.html');
+            } catch (erro) {
+                erroEl.textContent = erro.message;
+                erroEl.style.display = 'block';
+                botao.disabled = false;
+            }
+        });
+    </script>
+</body>
+</html>

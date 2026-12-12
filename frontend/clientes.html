@@ -17,6 +17,7 @@
             <li><a href="index.html" class="nav-link">Dashboard</a></li>
             <li><a href="agendamentos.html" class="nav-link">Agendamentos</a></li>
             <li><a href="pets.html" class="nav-link">Pets</a></li>
+            <li><a href="historico.html" class="nav-link">Histórico e Vacinas</a></li>
             <li><a href="clientes.html" class="nav-link active">Clientes</a></li>
             <li style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;"></li>
             <li><a href="medicos.html" class="nav-link">Médicos</a></li>
@@ -105,8 +106,10 @@
         </div>
     </div>
 
+    <script src="auth.js"></script>
+    <script src="util.js"></script>
     <script>
-        const API_BASE = window.API_BASE || `${API_BASE}`;
+        const API_BASE = window.API_BASE || 'http://localhost:3000';
 
         document.addEventListener('DOMContentLoaded', async () => {
             const tableBody = document.getElementById('clientes-table-body');
@@ -121,20 +124,20 @@
                     
                     tableBody.innerHTML = clientes.map(c => `
                         <tr>
-                            <td><strong>${c.nome}</strong></td>
+                            <td><strong>${escapeHtml(c.nome)}</strong></td>
                             <td>${c.cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4")}</td>
-                            <td style="font-size: 0.9rem;">${c.email}</td>
-                            <td>${c.telefone}</td>
-                            <td>${c.cidade || '--'}/${c.estado || '--'}</td>
+                            <td style="font-size: 0.9rem;">${escapeHtml(c.email)}</td>
+                            <td>${escapeHtml(c.telefone)}</td>
+                            <td>${escapeHtml(c.cidade || '--')}/${escapeHtml(c.estado || '--')}</td>
                             <td><span class="status-badge ${c.ativo ? 'status-concluido' : 'status-cancelado'}">${c.ativo ? 'Ativo' : 'Inativo'}</span></td>
                             <td>
                                 <button class="action-icon btn-edit-cli" 
                                     data-id="${c.id}" 
-                                    data-nome="${c.nome}" 
-                                    data-email="${c.email}" 
-                                    data-tel="${c.telefone}" 
-                                    data-cidade="${c.cidade || ''}" 
-                                    data-estado="${c.estado || ''}" 
+                                    data-nome="${escapeHtml(c.nome)}" 
+                                    data-email="${escapeHtml(c.email)}" 
+                                    data-tel="${escapeHtml(c.telefone)}" 
+                                    data-cidade="${escapeHtml(c.cidade || '')}" 
+                                    data-estado="${escapeHtml(c.estado || '')}" 
                                     data-ativo="${c.ativo}">✎</button>
                             </td>
                         </tr>
@@ -158,6 +161,7 @@
                     });
                 } catch (error) {
                     console.error('Erro:', error);
+                    tableBody.innerHTML = '<tr><td colspan="7" class="loading" style="color: var(--status-cancelado)">Erro ao carregar clientes. A API está a correr?</td></tr>';
                 }
             };
 
@@ -187,6 +191,8 @@
                 if (!id) {
                     data.cpf = document.getElementById('cliente-cpf').value.replace(/\D/g, '');
                 }
+                const cep = document.getElementById('cliente-cep').value.replace(/\D/g, '');
+                if (cep) data.cep = cep;
 
                 const url = id ? API_BASE + '/api/clientes/' + id : API_BASE + '/api/clientes';
                 const method = id ? 'PUT' : 'POST';

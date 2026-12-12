@@ -14,6 +14,7 @@
             <li><a href="index.html" class="nav-link">Dashboard</a></li>
             <li><a href="agendamentos.html" class="nav-link">Agendamentos</a></li>
             <li><a href="pets.html" class="nav-link">Pets</a></li>
+            <li><a href="historico.html" class="nav-link">Histórico e Vacinas</a></li>
             <li><a href="clientes.html" class="nav-link">Clientes</a></li>
             <li style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;"></li>
             <li><a href="medicos.html" class="nav-link active">Médicos</a></li>
@@ -91,6 +92,8 @@
         </div>
     </div>
 
+    <script src="auth.js"></script>
+    <script src="util.js"></script>
     <script>
         const API_BASE = window.API_BASE || 'http://localhost:3000';
 
@@ -104,10 +107,10 @@
                 const data = await res.json();
                 tableBody.innerHTML = data.map(m => `
                     <tr>
-                        <td><strong>${m.nome}</strong></td>
-                        <td>${m.especialidade_nome}</td>
-                        <td>${m.crmv}</td>
-                        <td>${m.email || '-'}</td>
+                        <td><strong>${escapeHtml(m.nome)}</strong></td>
+                        <td>${escapeHtml(m.especialidade_nome)}</td>
+                        <td>${escapeHtml(m.crmv)}</td>
+                        <td>${escapeHtml(m.email || '-')}</td>
                         <td><span class="status-badge status-${m.ativo ? 'agendado' : 'cancelado'}">${m.ativo ? 'Ativo' : 'Inativo'}</span></td>
                         <td><button class="action-icon" onclick="editMedico(${m.id})">✎</button></td>
                     </tr>
@@ -117,7 +120,7 @@
             const prefetchSpec = async () => {
                 const res = await fetch(API_BASE + '/api/especialidades');
                 const data = await res.json();
-                document.getElementById('med-especialidade').innerHTML = data.map(e => `<option value="${e.id}">${e.nome}</option>`).join('');
+                document.getElementById('med-especialidade').innerHTML = data.map(e => `<option value="${e.id}">${escapeHtml(e.nome)}</option>`).join('');
             };
 
             document.getElementById('btn-novo-medico').onclick = () => {
@@ -141,13 +144,21 @@
                     telefone: document.getElementById('med-tel').value,
                     ativo: document.getElementById('med-ativo').value === 'true'
                 };
-                await fetch(id ? API_BASE + '/api/medicos/' + id : API_BASE + '/api/medicos', {
-                    method: id ? 'PUT' : 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(payload)
-                });
-                modal.classList.remove('active');
-                loadMedicos();
+                try {
+                    const res = await fetch(id ? API_BASE + '/api/medicos/' + id : API_BASE + '/api/medicos', {
+                        method: id ? 'PUT' : 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) {
+                        const errData = await res.json().catch(() => ({}));
+                        throw new Error(errData.error || 'Erro ao salvar');
+                    }
+                    modal.classList.remove('active');
+                    loadMedicos();
+                } catch (error) {
+                    alert('Falha ao salvar: ' + error.message);
+                }
             };
 
             window.editMedico = async (id) => {

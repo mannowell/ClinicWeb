@@ -15,9 +15,6 @@
 --        um conceito de negócio, evitando redundância e anomalias de atualização.
 -- =============================================================================
 
--- Extensão para geração de UUID
-CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-
 -- =============================================================================
 -- SCHEMA DEDICADO
 -- =============================================================================
@@ -259,3 +256,18 @@ CREATE INDEX idx_prontuarios_cons    ON prontuarios (consulta_id);
 CREATE INDEX idx_receitas_prontuario ON receitas (prontuario_id);
 CREATE INDEX idx_vacinas_pet         ON vacinas (pet_id);
 CREATE INDEX idx_vacinas_reforco     ON vacinas (data_reforco) WHERE data_reforco IS NOT NULL;
+
+-- =============================================================================
+-- 12. TABELA: usuarios (autenticação da API)
+--     Senhas guardadas apenas como hash scrypt (nunca em texto simples).
+--     Nenhum utilizador é semeado: o primeiro regista-se pela tela de
+--     login ou é criado via ADMIN_EMAIL/ADMIN_PASSWORD no .env.
+-- =============================================================================
+CREATE TABLE IF NOT EXISTS usuarios (
+    id         SERIAL       PRIMARY KEY,
+    nome       VARCHAR(150) NOT NULL,
+    email      VARCHAR(200) NOT NULL,
+    senha_hash TEXT         NOT NULL,
+    criado_em  TIMESTAMPTZ  NOT NULL DEFAULT now(),
+    CONSTRAINT uq_usuario_email UNIQUE (email)
+);

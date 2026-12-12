@@ -14,6 +14,7 @@
             <li><a href="index.html" class="nav-link">Dashboard</a></li>
             <li><a href="agendamentos.html" class="nav-link">Agendamentos</a></li>
             <li><a href="pets.html" class="nav-link">Pets</a></li>
+            <li><a href="historico.html" class="nav-link">Histórico e Vacinas</a></li>
             <li><a href="clientes.html" class="nav-link">Clientes</a></li>
             <li style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;"></li>
             <li><a href="medicos.html" class="nav-link">Médicos</a></li>
@@ -86,6 +87,8 @@
         </div>
     </div>
 
+    <script src="auth.js"></script>
+    <script src="util.js"></script>
     <script>
         const API_BASE = window.API_BASE || 'http://localhost:3000';
 
@@ -99,7 +102,7 @@
                 const data = await res.json();
                 tableBody.innerHTML = data.map(s => `
                     <tr>
-                        <td><strong>${s.nome}</strong></td>
+                        <td><strong>${escapeHtml(s.nome)}</strong></td>
                         <td style="color: var(--accent-light);">R$ ${parseFloat(s.valor_base).toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
                         <td>${s.duracao_min} min</td>
                         <td><span class="status-badge status-${s.ativo ? 'agendado' : 'cancelado'}">${s.ativo ? 'Ativo' : 'Inativo'}</span></td>
@@ -127,13 +130,21 @@
                     duracao_min: parseInt(document.getElementById('serv-duracao').value),
                     ativo: document.getElementById('serv-ativo').value === 'true'
                 };
-                await fetch(id ? API_BASE + '/api/servicos/' + id : API_BASE + '/api/servicos', {
-                    method: id ? 'PUT' : 'POST',
-                    headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify(payload)
-                });
-                modal.classList.remove('active');
-                loadServicos();
+                try {
+                    const res = await fetch(id ? API_BASE + '/api/servicos/' + id : API_BASE + '/api/servicos', {
+                        method: id ? 'PUT' : 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify(payload)
+                    });
+                    if (!res.ok) {
+                        const errData = await res.json().catch(() => ({}));
+                        throw new Error(errData.error || 'Erro ao salvar');
+                    }
+                    modal.classList.remove('active');
+                    loadServicos();
+                } catch (error) {
+                    alert('Falha ao salvar: ' + error.message);
+                }
             };
 
             window.editServico = async (id) => {

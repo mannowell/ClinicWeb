@@ -18,6 +18,7 @@
             <li><a href="index.html" class="nav-link">Dashboard</a></li>
             <li><a href="agendamentos.html" class="nav-link">Agendamentos</a></li>
             <li><a href="pets.html" class="nav-link">Pets</a></li>
+            <li><a href="historico.html" class="nav-link">Histórico e Vacinas</a></li>
             <li><a href="clientes.html" class="nav-link">Clientes</a></li>
             <li style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;"></li>
             <li><a href="medicos.html" class="nav-link">Médicos</a></li>
@@ -63,12 +64,15 @@
         </div>
     </main>
 
+    <script src="auth.js"></script>
+    <script src="util.js"></script>
     <script>
         const API_BASE = window.API_BASE || 'http://localhost:3000';
 
         document.addEventListener('DOMContentLoaded', async () => {
             try {
                 const response = await fetch(`${API_BASE}/api/stats`);
+                if (!response.ok) throw new Error('stats indisponíveis');
                 const stats = await response.json();
                 document.getElementById('stat-pets').textContent = stats.total_pets;
                 document.getElementById('stat-clientes').textContent = stats.total_clientes;
@@ -76,10 +80,14 @@
                 document.getElementById('stat-agendados').textContent = stats.total_agendados;
             } catch (err) {
                 console.error('Erro ao buscar stats:', err);
+                ['stat-pets','stat-clientes','stat-hoje','stat-agendados'].forEach(id => {
+                    document.getElementById(id).textContent = '—';
+                });
             }
 
             try {
                 const response = await fetch(`${API_BASE}/api/faturamento`);
+                if (!response.ok) throw new Error('faturamento indisponível');
                 const data = await response.json();
                 
                 const ctx = document.getElementById('revenueChart').getContext('2d');

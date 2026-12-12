@@ -17,6 +17,7 @@
             <li><a href="index.html" class="nav-link">Dashboard</a></li>
             <li><a href="agendamentos.html" class="nav-link">Agendamentos</a></li>
             <li><a href="pets.html" class="nav-link active">Pets</a></li>
+            <li><a href="historico.html" class="nav-link">Histórico e Vacinas</a></li>
             <li><a href="clientes.html" class="nav-link">Clientes</a></li>
             <li style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;"></li>
             <li><a href="medicos.html" class="nav-link">Médicos</a></li>
@@ -124,6 +125,8 @@
         </div>
     </div>
 
+    <script src="auth.js"></script>
+    <script src="util.js"></script>
     <script>
         const API_BASE = window.API_BASE || 'http://localhost:3000';
 
@@ -140,14 +143,15 @@
                     
                     tableBody.innerHTML = pets.map(pet => `
                         <tr>
-                            <td><strong>${pet.nome}</strong></td>
-                            <td>${pet.especie_nome} <span style="color: var(--text-secondary); font-size: 0.8rem;">(${pet.raca_nome || 'Sem Raça'})</span></td>
-                            <td>${pet.tutor_nome}</td>
+                            <td><strong>${escapeHtml(pet.nome)}</strong></td>
+                            <td>${escapeHtml(pet.especie_nome)} <span style="color: var(--text-secondary); font-size: 0.8rem;">(${escapeHtml(pet.raca_nome || 'Sem Raça')})</span></td>
+                            <td>${escapeHtml(pet.tutor_nome)}</td>
                             <td>${pet.data_nascimento ? new Date(pet.data_nascimento).toLocaleDateString('pt-BR') : '--'}</td>
                             <td>${pet.sexo === 'M' ? 'Macho' : 'Fêmea'}</td>
                             <td><span class="status-badge ${pet.ativo ? 'status-concluido' : 'status-cancelado'}">${pet.ativo ? 'Ativo' : 'Inativo'}</span></td>
                             <td>
-                                <button class="action-icon btn-edit-pet" data-id="${pet.id}" data-nome="${pet.nome}" data-peso="${pet.peso_kg}" data-ativo="${pet.ativo}">✎</button>
+                                <button class="action-icon btn-edit-pet" data-id="${pet.id}" data-nome="${escapeHtml(pet.nome)}" data-peso="${pet.peso_kg}" data-ativo="${pet.ativo}" title="Editar">✎</button>
+                                <a class="action-icon" href="historico.html?pet=${pet.id}" title="Histórico e vacinas">🩺</a>
                             </td>
                         </tr>
                     `).join('');
@@ -167,6 +171,7 @@
                     });
                 } catch (error) {
                     console.error('Erro:', error);
+                    tableBody.innerHTML = '<tr><td colspan="7" class="loading" style="color: var(--status-cancelado)">Erro ao carregar pets. A API está a correr?</td></tr>';
                 }
             };
 
@@ -180,8 +185,8 @@
                     const clientes = await cliRes.json();
                     const especies = await espRes.json();
                     
-                    document.getElementById('pet-tutor').innerHTML = clientes.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
-                    document.getElementById('pet-especie').innerHTML = '<option value="">Selecione...</option>' + especies.map(e => `<option value="${e.id}">${e.nome}</option>`).join('');
+                    document.getElementById('pet-tutor').innerHTML = clientes.map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join('');
+                    document.getElementById('pet-especie').innerHTML = '<option value="">Selecione...</option>' + especies.map(e => `<option value="${e.id}">${escapeHtml(e.nome)}</option>`).join('');
                 } catch (err) { console.error('Erro no prefetch:', err); }
             };
 
@@ -195,7 +200,7 @@
                 }
                 const res = await fetch(API_BASE + '/api/racas?especie_id=' + espId);
                 const racas = await res.json();
-                racaSelect.innerHTML = racas.map(r => `<option value="${r.id}">${r.nome}</option>`).join('');
+                racaSelect.innerHTML = racas.map(r => `<option value="${r.id}">${escapeHtml(r.nome)}</option>`).join('');
             });
 
             // Age <-> Birthdate Logic
