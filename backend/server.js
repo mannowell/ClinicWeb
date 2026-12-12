@@ -1,13 +1,13 @@
 // server.js — VetAdmin API (Express + PostgreSQL)
 //
-// Nota de segurança: esta API não tem autenticação. É um projeto de
-// portfólio pensado para uso local; não exponha a porta à internet
-// sem adicionar autenticação/autorização antes.
+// Autenticação: todas as rotas /api/* exigem login (JWT), exceto
+// /api/health e /api/auth/*. Ver auth.js e o README.
 const fs = require('fs');
 const path = require('path');
 const express = require('express');
-const { Pool } = require('pg');
 const cors = require('cors');
+const { criarPool, descreverLigacao } = require('./db');
+const { registarRotasAuth, garantirUtilizadores } = require('./auth');
 
 // Carrega o .env (raiz do projeto ou backend/) sem dependência extra.
 // process.loadEnvFile existe no Node 20.6+; em versões antigas, as
@@ -73,7 +73,7 @@ function descontoValido(res, desconto) {
     return true;
 }
 
-function createApp(pool) {
+function createApp(pool, opcoes = {}) {
     const app = express();
 
     // FRONTEND_ORIGIN aceita lista separada por vírgulas.
@@ -84,7 +84,7 @@ function createApp(pool) {
     app.use(cors({ origin: origens }));
     app.use(express.json({ limit: '100kb' }));
 
-    // --- SAÚDE ---
+    // --- SAÚDE (pública, para monitorização) ---
     app.get('/api/health', async (req, res) => {
         try {
             await pool.query('SELECT 1');
@@ -94,6 +94,12 @@ function createApp(pool) {
             res.status(503).json({ status: 'degraded', database: 'unavailable' });
         }
     });
+
+    // --- AUTENTICAÇÃO ---
+    // /api/auth/register|login|logout|me; tudo o resto em /api/*
+    // passa a exigir Authorization: Bearer <token>.
+    const exigirAutenticacao = registarRotasAuth(app, pool, { ...opcoes, erroServidor });
+    app.use('/api', exigirAutenticacao);
 
     // Endpoint para o Gráfico de Faturamento (Consumindo sua View)
     app.get('/api/faturamento', async (req, res) => {
@@ -587,18 +593,20 @@ function createApp(pool) {
 }
 
 if (require.main === module) {
-    // Configuração do Banco via variáveis de ambiente
-    const pool = new Pool({
-        user: process.env.DB_USER || 'postgres',
-        host: process.env.DB_HOST || 'localhost',
-        database: process.env.DB_NAME || 'veterinaria',
-        password: process.env.DB_PASSWORD || 'postgres',
-        port: parseInt(process.env.DB_PORT || '5432', 10),
-    });
-    pool.on('error', (err) => console.error('Erro inesperado no pool do PostgreSQL:', err.message));
-
+    // Ligação via DATABASE_URL (Supabase/Neon) ou DB_* (local) — ver db.js.
+    const pool = criarPool();
     const PORT = parseInt(process.env.PORT || '3000', 10);
-    createApp(pool).listen(PORT, () => console.log(`API rodando na porta ${PORT}`));
+
+    // Garante a tabela de utilizadores e o admin inicial (se configurado).
+    // Se a base estiver inacessível, a API arranca na mesma e o
+    // /api/health reporta 503 — sem fingir que está tudo bem.
+    garantirUtilizadores(pool)
+        .catch((err) => console.error('Não foi possível preparar utilizadores (base inacessível?):', err.message))
+        .finally(() => {
+            createApp(pool).listen(PORT, () => {
+                console.log(`API rodando na porta ${PORT} (base: ${descreverLigacao()})`);
+            });
+        });
 }
 
 module.exports = { createApp, STATUS_CONSULTA };

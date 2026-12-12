@@ -79,6 +79,7 @@ veterinary-clinic-db/
 | `receitas` | Prescrições médicas (N por prontuário) |
 | `vacinas` | Carteirinha de vacinação do pet |
 | `log_tentativas_exclusao` | Auditoria de tentativas ilegais de exclusão |
+| `usuarios` | Contas de acesso à API (senha com hash scrypt; sem utilizadores semeados) |
 
 ### Principais Constraints de Integridade
 
@@ -199,6 +200,10 @@ psql -U postgres -d veterinaria -f schema.sql
 psql -U postgres -d veterinaria -f triggers.sql
 psql -U postgres -d veterinaria -f views.sql
 psql -U postgres -d veterinaria -f seeds.sql
+
+# Alternativa (recomendada): a partir da raiz do projeto, com o .env
+# preenchido (DATABASE_URL do Supabase/Neon ou DB_* local):
+#   cd backend && npm run setup-db
 ```
 
 ### Verificação rápida

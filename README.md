@@ -14,7 +14,8 @@
 ### Modulo Clinico & Atendimento
 - **Prontuario Digital:** Registro completo de anamnese, exame fisico e evolucao clinica
 - **Prescricoes Inteligentes:** Emissao de receitas com dosagem e frequencia integradas
-- **Historico do Pet:** Endpoint de API com vacinas e consultas anteriores (ainda sem tela no frontend)
+- **Historico e Vacinas do Pet:** Tela com carteirinha de vacinacao, registro de vacinas e consultas anteriores
+- **Autenticacao:** Login com JWT; todas as rotas da API protegidas (exceto health)
 
 ### Gestao Financeira & Agendamentos
 - **Calculo em Tempo Real:** Visualizacao de valores com descontos dinamicos
@@ -46,24 +47,42 @@
 - Node.js 18+
 - PostgreSQL 15+
 
-### 1. Banco de Dados
-```bash
-psql -U postgres -c "CREATE DATABASE veterinaria;"
-psql -U postgres -d veterinaria -f backend/schema.sql
-psql -U postgres -d veterinaria -f backend/triggers.sql
-psql -U postgres -d veterinaria -f backend/views.sql
-psql -U postgres -d veterinaria -f backend/seeds.sql
-```
+### 1. Banco de Dados (nuvem gratuita ou local)
+
+**Opcao A — Supabase ou Neon (gratuito, recomendado para demonstrar):**
+1. Crie conta gratuita em [supabase.com](https://supabase.com) ou [neon.tech](https://neon.tech) e crie um projeto/base PostgreSQL.
+2. Copie a **string de ligacao** (connection string) que o painel mostrar
+   (no Supabase: Project Settings > Database > Connection string, modo URI;
+   no Neon: Dashboard > Connection Details).
+3. Cole-a como `DATABASE_URL` no `.env` (passo 2). O SSL e ativado
+   automaticamente para estes fornecedores.
+
+**Opcao B — PostgreSQL local:** crie a base `veterinaria` e preencha as
+variaveis `DB_*` no `.env`.
 
 ### 2. Backend
 ```bash
 cd backend
 npm install
-cp ../.env.example ../.env   # edite as credenciais do banco
+cp ../.env.example ../.env   # preencha DATABASE_URL (ou DB_*), JWT_SECRET
+npm run setup-db             # cria schema/triggers/views (+ seeds de exemplo)
 npm start
 ```
 
-### 3. Frontend
+O `setup-db` e idempotente: pode correr outra vez sem duplicar tabelas
+nem dados. Use `npm run setup-db -- --sem-seeds` para uma base limpa,
+sem os dados de exemplo.
+
+### 3. Primeiro utilizador
+A API exige login. Crie a primeira conta de uma destas formas:
+- **Pela tela de login:** abra o frontend, clique em "Criar a primeira
+  conta" e registe-se. O registo fecha automaticamente a seguir
+  (so reabre com `AUTH_ALLOW_REGISTER=true` no `.env`).
+- **Via .env:** defina `ADMIN_EMAIL` e `ADMIN_PASSWORD` antes do
+  primeiro arranque; o administrador e criado automaticamente.
+  Remova `ADMIN_PASSWORD` do `.env` depois disso.
+
+### 4. Frontend
 Sirva a pasta `frontend/` por HTTP (abrir via `file://` nao funciona:
 a API usa CORS restrito as origens de `FRONTEND_ORIGIN`).
 
@@ -78,12 +97,14 @@ npx serve frontend -l 5500
 ### Testes
 ```bash
 cd backend
-npm test   # testes da API com pool falso (sem precisar de PostgreSQL)
+npm test   # testes unitarios + integracao com PostgreSQL real (PGlite/WASM)
 ```
 
-> **Seguranca:** a API nao tem autenticacao. E um projeto de portfolio
-> para uso local — nao exponha a porta a internet sem adicionar
-> autenticacao/autorizacao antes.
+> **Seguranca:** todas as rotas `/api/*` exigem login (JWT), exceto
+> `/api/health`. Senhas sao guardadas com hash scrypt, o registo fecha
+> apos o primeiro utilizador e o login tem limite de tentativas.
+> Defina um `JWT_SECRET` longo e aleatorio no `.env` e nunca faca
+> commit do `.env` real.
 
 ---
 
@@ -109,6 +130,7 @@ O projeto segue rigorosamente a **Terceira Forma Normal**:
 | `prontuarios` | Registro clinico detalhado (1:1 com consulta) |
 | `receitas` | Prescricoes medicas (N por prontuario) |
 | `vacinas` | Carteirinha de vacinacao do pet |
+| `usuarios` | Contas de acesso a API (senha com hash scrypt) |
 
 ---
 
@@ -119,6 +141,9 @@ ClinicWeb/
 ├── .env.example
 ├── backend/
 │   ├── server.js          # Express API
+│   ├── auth.js            # Autenticacao (scrypt + JWT)
+│   ├── db.js              # Ligacao PostgreSQL (DATABASE_URL/SSL ou DB_*)
+│   ├── setup-db.js        # Setup idempotente da base (npm run setup-db)
 │   ├── package.json
 │   ├── schema.sql         # DDL (criacao de tabelas)
 │   ├── seeds.sql          # Dados de exemplo
@@ -131,7 +156,10 @@ ClinicWeb/
 │   ├── clientes.html      # Gerenciamento de clientes
 │   ├── medicos.html       # Gerenciamento de medicos
 │   ├── servicos.html      # Gerenciamento de servicos
+│   ├── historico.html     # Historico e vacinas do pet
+│   ├── login.html         # Tela de login/registo
 │   ├── app.js             # Logica de agendamentos
+│   ├── auth.js            # Sessao no frontend (token + guarda de rotas)
 │   ├── util.js            # Helpers (escape de HTML)
 │   └── style.css          # Estilos (Glassmorphism)
 └── README.md
@@ -143,7 +171,11 @@ ClinicWeb/
 
 | Metodo | Rota | Descricao |
 |--------|------|-----------|
-| GET | `/api/health` | Saude da API e do banco |
+| GET | `/api/health` | Saude da API e do banco (publico) |
+| POST | `/api/auth/register` | Criar conta (so primeiro utilizador, por omissao) |
+| POST | `/api/auth/login` | Login (devolve token JWT) |
+| POST | `/api/auth/logout` | Logout (o cliente apaga o token) |
+| GET | `/api/auth/me` | Utilizador da sessao atual |
 | GET | `/api/stats` | Estatisticas do dashboard |
 | GET | `/api/faturamento` | Dados do grafico de receita |
 | GET/POST | `/api/clientes` | Listar/criar clientes |

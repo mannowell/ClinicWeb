@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VetAdmin - Histórico e Vacinas</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <nav class="sidebar">
+        <a href="index.html" class="logo">VetAdmin</a>
+        <ul class="nav-links">
+            <li><a href="index.html" class="nav-link">Dashboard</a></li>
+            <li><a href="agendamentos.html" class="nav-link">Agendamentos</a></li>
+            <li><a href="pets.html" class="nav-link">Pets</a></li>
+            <li><a href="historico.html" class="nav-link active">Histórico e Vacinas</a></li>
+            <li><a href="clientes.html" class="nav-link">Clientes</a></li>
+            <li style="margin-top: 1rem; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 1rem;"></li>
+            <li><a href="medicos.html" class="nav-link">Médicos</a></li>
+            <li><a href="servicos.html" class="nav-link">Serviços</a></li>
+        </ul>
+    </nav>
+
+    <main class="main-content">
+        <div class="header-actions">
+            <h1>Histórico e Vacinas do Pet</h1>
+            <button class="btn-primary" id="btn-nova-vacina" disabled>+ Registrar Vacina</button>
+        </div>
+
+        <div class="glass-panel" style="margin-bottom: 1.5rem;">
+            <div class="form-group" style="margin-bottom: 0;">
+                <label>Selecione o pet</label>
+                <select id="historico-pet" class="form-input">
+                    <option value="">Carregando pets...</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="glass-panel" style="margin-bottom: 1.5rem;">
+            <h2 style="margin-bottom: 1rem;">Carteirinha de Vacinação</h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Vacina</th>
+                            <th>Fabricante</th>
+                            <th>Lote</th>
+                            <th>Aplicação</th>
+                            <th>Reforço</th>
+                        </tr>
+                    </thead>
+                    <tbody id="vacinas-table-body">
+                        <tr><td colspan="5" class="loading">Selecione um pet para ver as vacinas.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="glass-panel">
+            <h2 style="margin-bottom: 1rem;">Consultas Anteriores</h2>
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th>Serviço</th>
+                            <th>Médico</th>
+                            <th>Motivo</th>
+                            <th>Status</th>
+                            <th>Prontuário</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historico-consultas-body">
+                        <tr><td colspan="6" class="loading">Selecione um pet para ver o histórico.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Modal Registrar Vacina -->
+    <div class="modal-overlay" id="vacina-modal">
+        <div class="modal-content">
+            <button class="modal-close" id="close-vacina-modal">&times;</button>
+            <div class="modal-header">
+                <h2 class="modal-title">Registrar Vacina</h2>
+            </div>
+            <form id="vacina-form">
+                <div class="form-group">
+                    <label>Nome da Vacina</label>
+                    <input type="text" id="vacina-nome" class="form-input" required placeholder="ex.: V10, Antirrábica">
+                </div>
+                <div class="form-group">
+                    <label>Médico Responsável</label>
+                    <select id="vacina-medico" class="form-input" required></select>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label>Fabricante</label>
+                        <input type="text" id="vacina-fabricante" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label>Lote</label>
+                        <input type="text" id="vacina-lote" class="form-input">
+                    </div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                    <div class="form-group">
+                        <label>Data de Aplicação</label>
+                        <input type="date" id="vacina-aplicacao" class="form-input" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Data de Reforço</label>
+                        <input type="date" id="vacina-reforco" class="form-input">
+                    </div>
+                </div>
+                <p id="vacina-erro" style="display: none; color: var(--status-cancelado); margin-bottom: 1rem;"></p>
+                <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; margin-top: 1rem;">Salvar Vacina</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="util.js"></script>
+    <script>
+        const API_BASE = window.API_BASE || 'http://localhost:3000';
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const petSelect = document.getElementById('historico-pet');
+            const vacinasBody = document.getElementById('vacinas-table-body');
+            const consultasBody = document.getElementById('historico-consultas-body');
+            const btnNovaVacina = document.getElementById('btn-nova-vacina');
+            const vacinaModal = document.getElementById('vacina-modal');
+            const vacinaForm = document.getElementById('vacina-form');
+
+            const fmtData = (valor) => valor
+                ? new Date(valor).toLocaleDateString('pt-BR', { timeZone: 'UTC' })
+                : '--';
+            const fmtDataHora = (valor) => valor
+                ? new Date(valor).toLocaleString('pt-BR', {
+                    day: '2-digit', month: '2-digit', year: 'numeric',
+                    hour: '2-digit', minute: '2-digit',
+                })
+                : '--';
+
+            const carregarHistorico = async (petId) => {
+                btnNovaVacina.disabled = !petId;
+                if (!petId) {
+                    vacinasBody.innerHTML = '<tr><td colspan="5" class="loading">Selecione um pet para ver as vacinas.</td></tr>';
+                    consultasBody.innerHTML = '<tr><td colspan="6" class="loading">Selecione um pet para ver o histórico.</td></tr>';
+                    return;
+                }
+                vacinasBody.innerHTML = '<tr><td colspan="5" class="loading">Carregando vacinas...</td></tr>';
+                consultasBody.innerHTML = '<tr><td colspan="6" class="loading">Carregando consultas...</td></tr>';
+                try {
+                    const resposta = await fetch(API_BASE + '/api/pets/' + petId + '/historico');
+                    if (!resposta.ok) {
+                        const dados = await resposta.json().catch(() => ({}));
+                        throw new Error(dados.error || 'Erro ao carregar histórico.');
+                    }
+                    const { vacinas, consultas } = await resposta.json();
+
+                    vacinasBody.innerHTML = vacinas.length === 0
+                        ? '<tr><td colspan="5" class="loading">Nenhuma vacina registrada para este pet.</td></tr>'
+                        : vacinas.map((v) => `
+                            <tr>
+                                <td><strong>${escapeHtml(v.nome_vacina)}</strong></td>
+                                <td>${escapeHtml(v.fabricante || '--')}</td>
+                                <td>${escapeHtml(v.lote || '--')}</td>
+                                <td>${fmtData(v.data_aplicacao)}</td>
+                                <td>${fmtData(v.data_reforco)}</td>
+                            </tr>`).join('');
+
+                    consultasBody.innerHTML = consultas.length === 0
+                        ? '<tr><td colspan="6" class="loading">Nenhuma consulta registrada para este pet.</td></tr>'
+                        : consultas.map((c) => `
+                            <tr>
+                                <td>${fmtDataHora(c.data_hora)}</td>
+                                <td>${escapeHtml(c.servico_nome)}</td>
+                                <td>${escapeHtml(c.medico_nome)}</td>
+                                <td>${escapeHtml(c.motivo || '--')}</td>
+                                <td><span class="status-badge status-${escapeHtml(c.status)}">${escapeHtml(c.status)}</span></td>
+                                <td>${c.prontuario_id ? 'Registrado' : 'Sem prontuário'}</td>
+                            </tr>`).join('');
+                } catch (erro) {
+                    console.error('Erro:', erro);
+                    const msg = '<tr><td colspan="6" class="loading" style="color: var(--status-cancelado)">'
+                        + escapeHtml(erro.message) + '</td></tr>';
+                    vacinasBody.innerHTML = msg;
+                    consultasBody.innerHTML = msg;
+                }
+            };
+
+            // Lista de pets (+ pré-seleção via ?pet=ID, ex.: vindo de pets.html)
+            try {
+                const resposta = await fetch(API_BASE + '/api/pets');
+                if (!resposta.ok) throw new Error('Erro ao carregar pets.');
+                const pets = await resposta.json();
+                petSelect.innerHTML = '<option value="">Selecione um pet...</option>'
+                    + pets.map((p) => `<option value="${p.id}">${escapeHtml(p.nome)} (${escapeHtml(p.tutor_nome)})</option>`).join('');
+                const petInicial = new URLSearchParams(window.location.search).get('pet');
+                if (petInicial && pets.some((p) => String(p.id) === petInicial)) {
+                    petSelect.value = petInicial;
+                    carregarHistorico(petInicial);
+                }
+            } catch (erro) {
+                console.error('Erro:', erro);
+                petSelect.innerHTML = '<option value="">Erro ao carregar pets. A API está a correr?</option>';
+            }
+
+            petSelect.addEventListener('change', () => carregarHistorico(petSelect.value));
+
+            // --- Registrar vacina ---
+            btnNovaVacina.addEventListener('click', async () => {
+                vacinaForm.reset();
+                document.getElementById('vacina-erro').style.display = 'none';
+                document.getElementById('vacina-aplicacao').value = new Date().toISOString().split('T')[0];
+                try {
+                    const resposta = await fetch(API_BASE + '/api/medicos');
+                    const medicos = await resposta.json();
+                    document.getElementById('vacina-medico').innerHTML = medicos
+                        .map((m) => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+                } catch (erro) {
+                    console.error('Erro ao carregar médicos:', erro);
+                }
+                vacinaModal.classList.add('active');
+            });
+
+            document.getElementById('close-vacina-modal')
+                .addEventListener('click', () => vacinaModal.classList.remove('active'));
+
+            vacinaForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const erroEl = document.getElementById('vacina-erro');
+                erroEl.style.display = 'none';
+                const dados = {
+                    medico_id: parseInt(document.getElementById('vacina-medico').value, 10),
+                    nome_vacina: document.getElementById('vacina-nome').value,
+                    fabricante: document.getElementById('vacina-fabricante').value || null,
+                    lote: document.getElementById('vacina-lote').value || null,
+                    data_aplicacao: document.getElementById('vacina-aplicacao').value,
+                    data_reforco: document.getElementById('vacina-reforco').value || null,
+                };
+                try {
+                    const resposta = await fetch(API_BASE + '/api/pets/' + petSelect.value + '/vacinas', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(dados),
+                    });
+                    if (!resposta.ok) {
+                        const corpo = await resposta.json().catch(() => ({}));
+                        throw new Error(corpo.error || 'Erro ao salvar vacina.');
+                    }
+                    vacinaModal.classList.remove('active');
+                    carregarHistorico(petSelect.value);
+                } catch (erro) {
+                    erroEl.textContent = erro.message;
+                    erroEl.style.display = 'block';
+                }
+            });
+        });
+    </script>
+</body>
+</html>
