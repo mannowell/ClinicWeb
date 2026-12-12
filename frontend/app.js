@@ -7,6 +7,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeModalBtn = document.getElementById('close-modal');
     
     let currentStatusFilter = '';
+    let currentDateFilter = '';
     let consultasData = [];
 
     const formatDate = (dateString) => {
@@ -19,16 +20,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const getStatusBadge = (status) => {
         const normalized = (status || 'agendado').toLowerCase();
-        return `<span class="status-badge status-${normalized}">${status.charAt(0).toUpperCase() + status.slice(1)}</span>`;
+        const label = normalized.charAt(0).toUpperCase() + normalized.slice(1);
+        return `<span class="status-badge status-${escapeHtml(normalized)}">${escapeHtml(label)}</span>`;
     };
 
     const fetchConsultas = async () => {
         tableBody.innerHTML = '<tr><td colspan="7" class="loading">Carregando consultas...</td></tr>';
         try {
-            const url = currentStatusFilter 
-                ? `${API_BASE}/api/consultas?status=${currentStatusFilter}`
-                : `${API_BASE}/api/consultas`;
-            const response = await fetch(url);
+            const params = new URLSearchParams();
+            if (currentStatusFilter) params.set('status', currentStatusFilter);
+            if (currentDateFilter) params.set('data', currentDateFilter);
+            const qs = params.toString();
+            const response = await fetch(`${API_BASE}/api/consultas${qs ? '?' + qs : ''}`);
+            if (!response.ok) throw new Error('Falha ao carregar consultas');
             consultasData = await response.json();
             renderTable(consultasData);
         } catch (error) {
@@ -51,9 +55,9 @@ document.addEventListener('DOMContentLoaded', () => {
         tableBody.innerHTML = data.map(consulta => `
             <tr data-id="${consulta.id}">
                 <td>${formatDate(consulta.data_hora)}</td>
-                <td><strong>${consulta.pet_nome}</strong> <span style="color: var(--text-secondary); font-size: 0.85rem;">(${consulta.tutor_nome})</span></td>
-                <td>Dr(a). ${consulta.medico_nome}</td>
-                <td>${consulta.servico_nome}</td>
+                <td><strong>${escapeHtml(consulta.pet_nome)}</strong> <span style="color: var(--text-secondary); font-size: 0.85rem;">(${escapeHtml(consulta.tutor_nome)})</span></td>
+                <td>Dr(a). ${escapeHtml(consulta.medico_nome)}</td>
+                <td>${escapeHtml(consulta.servico_nome)}</td>
                 <td>${getStatusBadge(consulta.status)}</td>
                 <td style="font-family: monospace; font-weight: bold; color: var(--accent-light);">R$ ${parseFloat(consulta.valor_calculado).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
                 <td>
@@ -83,9 +87,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const medicos = await medRes.json();
             currentServicos = await servRes.json();
 
-            document.getElementById('cons-pet').innerHTML = pets.map(p => `<option value="${p.id}">${p.nome} (${p.tutor_nome})</option>`).join('');
-            document.getElementById('cons-medico').innerHTML = medicos.map(m => `<option value="${m.id}">${m.nome}</option>`).join('');
-            document.getElementById('cons-servico').innerHTML = '<option value="">Selecione...</option>' + currentServicos.map(s => `<option value="${s.id}">${s.nome} (R$ ${s.valor_base})</option>`).join('');
+            document.getElementById('cons-pet').innerHTML = pets.map(p => `<option value="${p.id}">${escapeHtml(p.nome)} (${escapeHtml(p.tutor_nome)})</option>`).join('');
+            document.getElementById('cons-medico').innerHTML = medicos.map(m => `<option value="${m.id}">${escapeHtml(m.nome)}</option>`).join('');
+            document.getElementById('cons-servico').innerHTML = '<option value="">Selecione...</option>' + currentServicos.map(s => `<option value="${s.id}">${escapeHtml(s.nome)} (R$ ${escapeHtml(s.valor_base)})</option>`).join('');
         } catch (err) { console.error('Prefetch error:', err); }
     };
 
@@ -151,7 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
         prefetchOptions().then(() => {
             document.getElementById('cons-pet').value = c.pet_id || '';
             document.getElementById('cons-medico').value = c.medico_id || '';
-            document.getElementById('cons-servico').value = currentServicos.find(s => s.nome === c.servico_nome)?.id || '';
+            document.getElementById('cons-servico').value = c.servico_id || '';
             updateValorPreview();
         });
     };
@@ -179,14 +183,18 @@ document.addEventListener('DOMContentLoaded', () => {
         };
 
         try {
-            await fetch(url, {
+            const res = await fetch(url, {
                 method,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error || 'Erro ao salvar');
+            }
             consultaModal.classList.remove('active');
             fetchConsultas();
-        } catch (error) { alert('Falha ao salvar'); }
+        } catch (error) { alert('Falha ao salvar: ' + error.message); }
     };
 
     const openModal = (id) => {
@@ -266,7 +274,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const renderReceitasList = () => {
         document.getElementById('receitas-list').innerHTML = tempReceitas.map((r, i) => `
             <div style="background: rgba(255,255,255,0.05); padding: 0.5rem; margin-bottom: 0.5rem; border-radius: 4px; display: flex; justify-content: space-between;">
-                <div><strong>${r.medicamento}</strong> - ${r.dose} (${r.frequencia})</div>
+                <div><strong>${escapeHtml(r.medicamento)}</strong> - ${escapeHtml(r.dose)} (${escapeHtml(r.frequencia)})</div>
                 <button onclick="window.removeReceita(${i})" style="background: none; border: none; color: #ff4d4d; cursor: pointer;">&times;</button>
             </div>
         `).join('');
@@ -287,18 +295,26 @@ document.addEventListener('DOMContentLoaded', () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload)
             });
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.error || 'Erro ao salvar prontuário');
+            }
             const pront = await res.json();
             for (const rec of tempReceitas) {
-                await fetch(`${API_BASE}/api/prontuarios/${pront.id}/receitas`, {
+                const recRes = await fetch(`${API_BASE}/api/prontuarios/${pront.id}/receitas`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(rec)
                 });
+                if (!recRes.ok) {
+                    const errData = await recRes.json().catch(() => ({}));
+                    throw new Error('Prontuário salvo, mas uma receita falhou: ' + (errData.error || rec.medicamento));
+                }
             }
             alert('Atendimento salvo!');
             pronModal.classList.remove('active');
             fetchConsultas();
-        } catch (err) { alert('Erro ao salvar'); }
+        } catch (err) { alert('Erro ao salvar: ' + err.message); }
     };
 
     // URL Parameter handling for Dashboard redirection
@@ -306,10 +322,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const initialFilter = urlParams.get('filter');
     if (initialFilter) {
         if (initialFilter === 'hoje') {
-            // We'll filter by date 'today' if we had a date filter, 
-            // but for now let's map 'hoje' to showing all if we don't have a specific 'hoje' status
-            // or we can implement a custom date filter in fetchConsultas
-            currentStatusFilter = ''; 
+            currentDateFilter = 'hoje';
+            currentStatusFilter = '';
         } else {
             currentStatusFilter = initialFilter;
         }

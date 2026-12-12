@@ -63,12 +63,14 @@
         </div>
     </main>
 
+    <script src="util.js"></script>
     <script>
         const API_BASE = window.API_BASE || 'http://localhost:3000';
 
         document.addEventListener('DOMContentLoaded', async () => {
             try {
                 const response = await fetch(`${API_BASE}/api/stats`);
+                if (!response.ok) throw new Error('stats indisponíveis');
                 const stats = await response.json();
                 document.getElementById('stat-pets').textContent = stats.total_pets;
                 document.getElementById('stat-clientes').textContent = stats.total_clientes;
@@ -76,10 +78,14 @@
                 document.getElementById('stat-agendados').textContent = stats.total_agendados;
             } catch (err) {
                 console.error('Erro ao buscar stats:', err);
+                ['stat-pets','stat-clientes','stat-hoje','stat-agendados'].forEach(id => {
+                    document.getElementById(id).textContent = '—';
+                });
             }
 
             try {
                 const response = await fetch(`${API_BASE}/api/faturamento`);
+                if (!response.ok) throw new Error('faturamento indisponível');
                 const data = await response.json();
                 
                 const ctx = document.getElementById('revenueChart').getContext('2d');

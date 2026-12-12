@@ -14,7 +14,7 @@
 ### Modulo Clinico & Atendimento
 - **Prontuario Digital:** Registro completo de anamnese, exame fisico e evolucao clinica
 - **Prescricoes Inteligentes:** Emissao de receitas com dosagem e frequencia integradas
-- **Historico do Pet:** Acesso rapido a vacinas e consultas anteriores
+- **Historico do Pet:** Endpoint de API com vacinas e consultas anteriores (ainda sem tela no frontend)
 
 ### Gestao Financeira & Agendamentos
 - **Calculo em Tempo Real:** Visualizacao de valores com descontos dinamicos
@@ -64,13 +64,26 @@ npm start
 ```
 
 ### 3. Frontend
-```bash
-# Opcao 1: Abrir diretamente
-open frontend/index.html
+Sirva a pasta `frontend/` por HTTP (abrir via `file://` nao funciona:
+a API usa CORS restrito as origens de `FRONTEND_ORIGIN`).
 
-# Opcao 2: Live Server (VSCode)
+```bash
+# Opcao 1: Live Server (VSCode) em http://localhost:5500
 # Instalar extensao Live Server e clicar em "Go Live"
+
+# Opcao 2: servidor estatico qualquer na porta 5500
+npx serve frontend -l 5500
 ```
+
+### Testes
+```bash
+cd backend
+npm test   # testes da API com pool falso (sem precisar de PostgreSQL)
+```
+
+> **Seguranca:** a API nao tem autenticacao. E um projeto de portfolio
+> para uso local — nao exponha a porta a internet sem adicionar
+> autenticacao/autorizacao antes.
 
 ---
 
@@ -119,6 +132,7 @@ ClinicWeb/
 │   ├── medicos.html       # Gerenciamento de medicos
 │   ├── servicos.html      # Gerenciamento de servicos
 │   ├── app.js             # Logica de agendamentos
+│   ├── util.js            # Helpers (escape de HTML)
 │   └── style.css          # Estilos (Glassmorphism)
 └── README.md
 ```
@@ -129,6 +143,7 @@ ClinicWeb/
 
 | Metodo | Rota | Descricao |
 |--------|------|-----------|
+| GET | `/api/health` | Saude da API e do banco |
 | GET | `/api/stats` | Estatisticas do dashboard |
 | GET | `/api/faturamento` | Dados do grafico de receita |
 | GET/POST | `/api/clientes` | Listar/criar clientes |
@@ -141,7 +156,7 @@ ClinicWeb/
 | PUT | `/api/servicos/:id` | Atualizar servico |
 | GET/POST | `/api/consultas` | Listar/criar consultas |
 | PUT | `/api/consultas/:id` | Atualizar consulta |
-| GET/POST | `/api/consultas/:id/prontuario` | Obter/criar prontuario |
+| GET/POST | `/api/consultas/:id/prontuario` | Obter/criar ou atualizar prontuario (1:1) |
 | GET/POST | `/api/prontuarios/:id/receitas` | Listar/criar receitas |
 | GET | `/api/pets/:id/historico` | Historico completo do pet |
 | POST | `/api/pets/:id/vacinas` | Registrar vacina |
